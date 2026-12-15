@@ -159,6 +159,63 @@ def sfx_boom():
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 6)
 
 
+def synth_cinema(total, seed):
+    """Original dark cinematic bed: detuned low drone pad, slow sub pulse, airy shimmer."""
+    n = int(total * SR) + SR
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(seed)
+    chords = [[55.0, 82.41, 130.81], [43.65, 65.41, 110.0], [49.0, 73.42, 116.54], [41.2, 61.74, 98.0]]
+    bar = 60 / 70 * 4                     # 70 bpm, 4/4
+    out = np.zeros(n)
+    for ci in range(int(total / bar) + 2):
+        ch = chords[ci % 4]
+        a, b = int(ci * bar * SR), int((ci + 1) * bar * SR + 0.8 * SR)
+        b = min(b, n)
+        if a >= n:
+            break
+        tt = t[a:b] - t[a]
+        env = np.clip(tt / 1.2, 0, 1) * np.clip((t[b - 1] - t[a] - tt) / 0.8, 0, 1)
+        for f in ch:
+            for det in (-0.3, 0.0, 0.3):
+                ph = rng.uniform(0, 6.28)
+                out[a:b] += env * (np.sin(2 * np.pi * (f + det) * tt + ph) * 0.5
+                                   + np.sin(2 * np.pi * 2 * (f + det) * tt + ph) * 0.15)
+    # slow heartbeat sub pulse
+    beat = 60 / 70
+    k = 0
+    pulse = sfx_boom()[: int(0.35 * SR)] * 0.5
+    while k * beat < total:
+        s0 = int(k * beat * SR)
+        out[s0:s0 + len(pulse)] += pulse[: n - s0]
+        k += 1
+    # air shimmer
+    air = np.convolve(rng.standard_normal(n), np.ones(40) / 40, mode="same")
+    air = np.diff(air, prepend=0) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.07 * t))
+    out += air * 1.5
+    out *= np.clip(np.minimum(t / 1.0, (total - t) / 1.5), 0, 1)
+    return out[: int(total * SR)] / (np.abs(out).max() + 1e-9)
+
+
+def sfx_riser(dur):
+    n = int(dur * SR)
+    tt = np.arange(n) / SR
+    f = 200 + 1400 * (tt / dur) ** 2
+    rng = np.random.default_rng(7)
+    noise = np.diff(rng.standard_normal(n), prepend=0)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.4 + noise * 0.25
+    return s * (tt / dur) ** 2
+
+
+def sfx_hit():
+    """Trailer impact: deep boom + noise crack + long tail."""
+    tt = np.arange(int(1.6 * SR)) / SR
+    f = 90 * np.exp(-tt * 5) + 32
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 2.2)
+    rng = np.random.default_rng(3)
+    crack = rng.standard_normal(len(tt)) * np.exp(-tt * 25) * 0.5
+    return (body + crack) / 1.3
+
+
 def synth_beat(total, seed):
     """Punchy original 124 bpm loop: kick, clap, hats, bass, plucks."""
     rnd = random.Random(seed)
@@ -420,7 +477,25 @@ def render(spec, out_path):
             sfx[a:a + len(arr)] += g * arr[: len(sfx) - a]
 
     wh, bz, dg, tk, bm = sfx_whoosh(), sfx_buzz(), sfx_ding(), sfx_tick(), sfx_boom()
+    cinema = os.environ.get("MUSIC") == "cinema"
+    if cinema:
+        hit, rs = sfx_hit(), sfx_riser(SUSPENSE + 0.2)
     for sg in segs:
+        if cinema:
+            if sg["kind"] in ("claim", "cta"):
+                add(wh, max(0, sg["start"] - 0.12), 0.5)
+            if sg["kind"] == "hook":
+                add(hit, sg["start"] + 0.05, 1.0)
+            if sg["kind"] == "claim":
+                tend = sg["start"] + sg["dur"]
+                add(rs, tend - SUSPENSE - 0.15, 0.8)
+                for k in range(3):
+                    add(tk, tend - SUSPENSE + 0.1 + k * 0.3, 0.6)
+            if sg["kind"] == "explain":
+                add(hit, sg["start"] + 0.02, 1.0)
+                if sg["verdict"] == "fact":
+                    add(dg, sg["start"] + 0.08, 0.35)
+            continue
         if sg["kind"] in ("claim", "cta", "hook"):
             add(wh, max(0, sg["start"] - 0.12), 0.8)
         if sg["kind"] == "hook":
@@ -433,7 +508,7 @@ def render(spec, out_path):
             add(bm, sg["start"] + 0.02, 0.8)
             add(bz if sg["verdict"] == "myth" else dg, sg["start"] + 0.05, 0.7)
     sfx = sfx[:n]
-    music = synth_beat(total, seed)
+    music = synth_cinema(total, seed) if os.environ.get("MUSIC") == "cinema" else synth_beat(total, seed)
     # duck music under the voice (smoothed)
     m = np.convolve(voice_mask[:n], np.ones(int(0.15 * SR)) / int(0.15 * SR), mode="same")
     duck = 1 - 0.55 * np.clip(m, 0, 1)

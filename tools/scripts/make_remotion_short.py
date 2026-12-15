@@ -20,6 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 RM = os.path.join(TOOLS, "remotion")
 PUB = os.path.join(RM, "public")
+# STYLE=cinema -> 3D cinematic composition + dark cinematic score (default since 2026-12-15)
+CINEMA = os.environ.get("STYLE", "cinema") == "cinema"
+COMP = "CinemaShort" if CINEMA else "MythShort"
 
 
 def run(cmd, **kw):
@@ -36,6 +39,8 @@ def main(script, out_path):
     job = os.path.join(PUB, "job")
     shutil.rmtree(job, ignore_errors=True)
     env = dict(os.environ, TIMELINE_OUT=job)
+    if CINEMA:
+        env["MUSIC"] = "cinema"
     env.pop("PREVIEW", None)
     run([sys.executable, os.path.join(HERE, "make_myth_short.py"), script, out_path], env=env)
 
@@ -63,7 +68,7 @@ def main(script, out_path):
         pngs = []
         for k, f in enumerate(frames):
             png = f"{out_path}.seg{k}.png"
-            run(npx + ["still", "MythShort", png, f"--frame={f}", f"--props={props}", "--log=error"], cwd=RM)
+            run(npx + ["still", COMP, png, f"--frame={f}", f"--props={props}", "--log=error"], cwd=RM)
             pngs.append(png)
         from PIL import Image
         ims = [Image.open(p).convert("RGB").resize((324, 576)) for p in pngs]
@@ -76,7 +81,7 @@ def main(script, out_path):
         return
 
     part = out_path + ".part.mp4"
-    run(npx + ["render", "MythShort", part, f"--props={props}", "--codec=h264", "--crf=20", f"--concurrency={min(os.cpu_count() or 2, 4)}",
+    run(npx + ["render", COMP, part, f"--props={props}", "--codec=h264", "--crf=20", f"--concurrency={min(os.cpu_count() or 2, 4)}",
                "--audio-codec=aac", "--audio-bitrate=160k", "--log=error"], cwd=RM)
     os.replace(part, out_path)
     print(f"OK {out_path} ({tl['total']:.1f}s)")

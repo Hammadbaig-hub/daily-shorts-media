@@ -27,10 +27,19 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ vars.ELEVENLABS_VOICE_ID }}
           ELEVENLABS_MODEL: ${{ vars.ELEVENLABS_MODEL }}
+          EDGE_VOICE: ${{ vars.EDGE_VOICE }}
+          EDGE_RATE: ${{ vars.EDGE_RATE }}
           JOB: ${{ inputs.job }}
         run: |
           case "$JOB" in voice/*) ;; *) echo "job must be under voice/"; exit 1;; esac
-          python3 tools/scripts/eleven_tts.py "$JOB"
+          if [ -n "$ELEVENLABS_API_KEY" ]; then
+            python3 tools/scripts/eleven_tts.py "$JOB"
+            echo "elevenlabs" > "$JOB/engine.txt"
+          else
+            echo "No ELEVENLABS_API_KEY secret - using free Microsoft Urdu neural voice (edge-tts)"
+            pip install -q edge-tts
+            python3 tools/scripts/edge_voice.py "$JOB"
+          fi
       - name: Commit audio
         env:
           JOB: ${{ inputs.job }}

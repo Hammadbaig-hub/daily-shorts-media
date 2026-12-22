@@ -48,6 +48,10 @@ speaks. (Before that it posted general "amazing facts"; those are in history.jso
   deep male voice ("Marcus" in a Higgsfield test); until he sets
   `ELEVENLABS_VOICE_ID`, the premade male voice "Brian" is used.
   The mix is EQ'd, compressed and normalised to −14 LUFS (YouTube's level).
+  **Smooth and clear voice (user request 2026-12-22):** every video's voice must
+  be smooth and clear. Piper runs slower (speed 1.04) with low noise (0.6/0.72) and
+  no pitch lift; the voice chain uses gentle EQ + de-esser, and the beat sits lower
+  (0.22, ducks 70%) so words stay clear. Don't push these back up for "energy".
   **Fallback:** Piper "Fasih" (old voice) only if the workflow fails — and say so.
 - **Animation:** Microsoft Fluent 3D emoji (MIT) in `tools/assets/icons/` — they
   pop in, bob, sway and breathe the whole time; faint icons drift in the

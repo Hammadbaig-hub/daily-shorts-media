@@ -45,9 +45,9 @@ W, H, FPS = 1080, 1920, 30
 SR = 44100
 LEAD, TAIL = 0.18, 0.22
 SUSPENSE = 1.0          # pause after each claim: "MYTH یا FACT؟" + ticks
-VOICE_SPEED = 1.16
-NOISE, NOISE_W = 0.78, 0.95
-PITCH = 1.035           # slight pitch lift = brighter, more energetic
+VOICE_SPEED = 1.04        # slower = clearer pronunciation (user asked for a smooth, clear voice)
+NOISE, NOISE_W = 0.6, 0.72   # lower = steadier, fewer glitches
+PITCH = 1.0             # no pitch lift: the resample made the voice thin/robotic
 
 PALETTES = [
     dict(bg1=(38, 16, 92), bg2=(196, 30, 120), blob=[(255, 90, 160), (120, 70, 255), (255, 170, 60)],
@@ -88,6 +88,8 @@ def speak(text):
     import voice
     a = voice.speak_urdu_native(text, speed=VOICE_SPEED, noise_scale=NOISE, noise_w=NOISE_W)
     # pitch lift without changing speed: resample then stretch back
+    if PITCH == 1.0:
+        return a
     n_out = int(len(a) / PITCH)
     a = np.interp(np.linspace(0, len(a) - 1, n_out), np.arange(len(a)), a).astype(np.float32)
     return a  # (slightly faster too, which is what we want)
@@ -436,7 +438,7 @@ def render(spec, out_path):
     music = synth_beat(total, seed)
     # duck music under the voice (smoothed)
     m = np.convolve(voice_mask[:n], np.ones(int(0.15 * SR)) / int(0.15 * SR), mode="same")
-    duck = 1 - 0.55 * np.clip(m, 0, 1)
+    duck = 1 - 0.7 * np.clip(m, 0, 1)   # music dips further under the voice
 
     tmp = tempfile.mkdtemp()
 
@@ -450,8 +452,8 @@ def render(spec, out_path):
     raw_v, clean_v = os.path.join(tmp, "v_raw.wav"), os.path.join(tmp, "v_clean.wav")
     write_wav(raw_v, v / (np.abs(v).max() + 1e-9) * 0.9)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw_v, "-af",
-                    "highpass=f=80,equalizer=f=250:t=q:w=1:g=-3,equalizer=f=3000:t=q:w=1.2:g=5,"
-                    "equalizer=f=8500:t=q:w=1:g=3,acompressor=threshold=-24dB:ratio=4:attack=3:release=80:makeup=4",
+                    "highpass=f=80,lowpass=f=11000,equalizer=f=250:t=q:w=1:g=-2,equalizer=f=3000:t=q:w=1.4:g=2.5,"
+                    "deesser=i=0.5,acompressor=threshold=-22dB:ratio=3:attack=8:release=120:makeup=3",
                     "-ar", str(SR), "-ac", "1", clean_v], check=True)
     with wave.open(clean_v) as w:
         vc = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32767
@@ -459,7 +461,7 @@ def render(spec, out_path):
     vc = vc / (np.abs(vc).max() + 1e-9)
     sfx = sfx / (np.abs(sfx).max() + 1e-9)
     premix = os.path.join(tmp, "premix.wav")
-    write_wav(premix, vc * 0.9 + music * 0.30 * duck + sfx * 0.32)
+    write_wav(premix, vc * 0.95 + music * 0.22 * duck + sfx * 0.26)
     wav = os.path.join(tmp, "mix.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", premix, "-af",
                     "loudnorm=I=-14:TP=-1.5:LRA=8", "-ar", str(SR), "-ac", "1", wav], check=True)

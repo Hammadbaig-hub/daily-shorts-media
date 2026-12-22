@@ -52,7 +52,18 @@ speaks. (Before that it posted general "amazing facts"; those are in history.jso
   be smooth and clear. Piper runs slower (speed 1.04) with low noise (0.6/0.72) and
   no pitch lift; the voice chain uses gentle EQ + de-esser, and the beat sits lower
   (0.22, ducks 70%) so words stay clear. Don't push these back up for "energy".
-  **Fallback:** Piper "Fasih" (old voice) only if the workflow fails — and say so.
+  **No ElevenLabs key → free Microsoft voice (since 2026-12-22):** the user said
+  Piper's pronunciation is bad. When the `ELEVENLABS_API_KEY` secret is missing the
+  same workflow uses `tools/scripts/edge_voice.py` (edge-tts, `ur-PK-AsadNeural`,
+  native Pakistani Urdu, free, word-synced) — so still start the workflow and pass
+  `VOICE_DIR`. `voice/<date>/engine.txt` says which engine was used; report it.
+  Optional repo variables `EDGE_VOICE` (e.g. `ur-PK-UzmaNeural`) and `EDGE_RATE`
+  (e.g. `+8%`).
+  **Last fallback:** Piper "Fasih" only if the workflow fails completely — and say so.
+- **Clean background (user request 2026-12-22):** the user found the busy
+  background (rotating rays, sparkles, faint drifting icons, bright gradients)
+  ugly. It is now a calm deep gradient with two slow soft glows and a vignette.
+  Don't bring the rays/sparkles back.
 - **Animation:** Microsoft Fluent 3D emoji (MIT) in `tools/assets/icons/` — they
   pop in, bob, sway and breathe the whole time; faint icons drift in the
   background; captions appear word by word with the spoken word highlighted.

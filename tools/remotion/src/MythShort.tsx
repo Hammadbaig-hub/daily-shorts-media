@@ -5,7 +5,6 @@ import {
   Easing,
   Img,
   interpolate,
-  random,
   spring,
   staticFile,
   useCurrentFrame,
@@ -27,35 +26,11 @@ const outCubic = Easing.out(Easing.cubic);
 const icon = (name: string) => staticFile(`icons/${name}.png`);
 
 // ------------------------------------------------------------------ background
-const Background: React.FC<{ pal: Palette; t: number; floats: string[]; seed: number }> = ({ pal, t, floats, seed }) => {
-  const floaters = useMemo(
-    () =>
-      new Array(9).fill(0).map((_, i) => ({
-        name: floats[Math.floor(random(`f${seed}${i}`) * floats.length)],
-        x: 60 + random(`x${seed}${i}`) * (W - 120),
-        y0: random(`y${seed}${i}`) * H,
-        size: 80 + random(`s${seed}${i}`) * 60,
-        sp: 60 + random(`v${seed}${i}`) * 60,
-        rot: -30 + random(`r${seed}${i}`) * 60,
-        rs: -40 + random(`q${seed}${i}`) * 80,
-      })),
-    [floats, seed],
-  );
-  const sparks = useMemo(
-    () =>
-      new Array(40).fill(0).map((_, i) => ({
-        x: random(`sx${seed}${i}`) * W,
-        y: random(`sy${seed}${i}`) * H,
-        r: 3 + random(`sr${seed}${i}`) * 5,
-        ph: random(`sp${seed}${i}`) * 6.28,
-        sp: 60 + random(`ss${seed}${i}`) * 100,
-      })),
-    [seed],
-  );
+const Background: React.FC<{ pal: Palette; t: number; floats: string[]; seed: number }> = ({ pal, t }) => {
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${pal.bg1} 0%, ${pal.bg2} 100%)`, overflow: "hidden" }}>
       {pal.blob.map((c, i) => {
-        const a = t * (0.25 + i * 0.07) + i * 2.1;
+        const a = t * (0.08 + i * 0.03) + i * 2.1;
         return (
           <div
             key={i}
@@ -66,63 +41,13 @@ const Background: React.FC<{ pal: Palette; t: number; floats: string[]; seed: nu
               borderRadius: "50%",
               left: W / 2 - 450 + Math.cos(a) * 380,
               top: H / 2 - 450 + Math.sin(a * 1.3) * 650,
-              background: `radial-gradient(circle, ${c}aa 0%, ${c}00 65%)`,
+              background: `radial-gradient(circle, ${c}55 0%, ${c}00 65%)`,
             }}
           />
         );
       })}
-      {/* rotating light rays */}
-      <div
-        style={{
-          position: "absolute",
-          width: 2800,
-          height: 2800,
-          left: W / 2 - 1400,
-          top: 760 - 1400,
-          rotate: `${t * 12}deg`,
-          background:
-            "repeating-conic-gradient(from 0deg, rgba(255,255,255,0.10) 0deg 7deg, rgba(255,255,255,0) 7deg 22.5deg)",
-          maskImage: "radial-gradient(circle, black 0%, black 25%, transparent 60%)",
-          WebkitMaskImage: "radial-gradient(circle, black 0%, black 25%, transparent 60%)",
-        }}
-      />
-      {floaters.map((f, i) => {
-        const y = (((f.y0 - t * f.sp) % (H + 300)) + H + 300) % (H + 300) - 150;
-        return (
-          <Img
-            key={i}
-            src={icon(f.name)}
-            style={{
-              position: "absolute",
-              left: f.x - f.size / 2 + Math.sin(t * 0.8 + i) * 30,
-              top: y,
-              width: f.size,
-              height: f.size,
-              opacity: 0.16,
-              rotate: `${f.rot + t * f.rs}deg`,
-            }}
-          />
-        );
-      })}
-      {sparks.map((s, i) => {
-        const y = (((s.y - t * s.sp) % H) + H) % H;
-        return (
-          <div
-            key={i}
-            style={{
-              position: "absolute",
-              left: s.x,
-              top: y,
-              width: s.r * 2,
-              height: s.r * 2,
-              borderRadius: "50%",
-              background: "white",
-              opacity: 0.25 + 0.6 * Math.max(0, Math.sin(t * 3 + s.ph)),
-              boxShadow: "0 0 12px rgba(255,255,255,0.9)",
-            }}
-          />
-        );
-      })}
+      {/* soft vignette - clean, calm background (busy rays/sparks removed 2026-12-22) */}
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 42%, rgba(255,255,255,0.07) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.45) 100%)" }} />
     </AbsoluteFill>
   );
 };

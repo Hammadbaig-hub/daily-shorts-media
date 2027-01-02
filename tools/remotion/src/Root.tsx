@@ -1,6 +1,7 @@
 import React from "react";
 import { CalculateMetadataFunction, Composition, continueRender, delayRender, staticFile } from "remotion";
 import { MythShort, W, H } from "./MythShort";
+import { CinemaShort } from "./CinemaShort";
 import { Timeline } from "./types";
 import sample from "./sample-timeline.json";
 
@@ -27,6 +28,7 @@ const calculateMetadata: CalculateMetadataFunction<Props> = ({ props }) => ({
 });
 
 export const RemotionRoot: React.FC = () => (
+  <>
   <Composition
     id="MythShort"
     component={MythShort}
@@ -37,4 +39,15 @@ export const RemotionRoot: React.FC = () => (
     defaultProps={{ timeline: sample as unknown as Timeline, audio: "job/mix.wav" }}
     calculateMetadata={calculateMetadata}
   />
+  <Composition
+    id="CinemaShort"
+    component={CinemaShort}
+    width={W}
+    height={H}
+    fps={30}
+    durationInFrames={300}
+    defaultProps={{ timeline: sample as unknown as Timeline, audio: "job/mix.wav" }}
+    calculateMetadata={calculateMetadata}
+  />
+  </>
 );

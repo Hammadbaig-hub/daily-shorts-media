@@ -8,6 +8,7 @@ import { Config } from "@remotion/cli/config";
 Config.setRspack(true);
 Config.setVideoImageFormat("jpeg");
 Config.setOverwriteOutput(true);
+Config.setChromiumOpenGlRenderer("swangle"); // software WebGL for the 3D CinemaShort (no GPU in the cloud)
 Config.setDefaultPremountInSeconds(2);
 
 // The cloud sandbox can't download Remotion's Chrome; use the preinstalled one.

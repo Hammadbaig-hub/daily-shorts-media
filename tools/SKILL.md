@@ -22,7 +22,8 @@ speaks. (Before that it posted general "amazing facts"; those are in history.jso
 | Privacy | public (user chose full auto-upload) |
 | Language | Urdu voice and captions; YouTube **title in English** (since 2026-11-12) |
 | Voice | ElevenLabs `eleven_v3` via GitHub Actions (since 2026-11-12); Piper "Fasih" only as fallback |
-| Renderer | `tools/scripts/make_remotion_short.py` (Remotion, since 2026-11-12; "Myth ya Fact?" style since 2026-11-02). Fallback: `make_myth_short.py` |
+| Format | **"Useful baatein" tips style** (`"style": "tips"`, since 2027-01-03). The "Myth ya Fact?" quiz style is RETIRED — user: "ab se paheliyan banana band" |
+| Renderer | `tools/scripts/make_remotion_short.py` (Remotion, since 2026-11-12) with clean animated text for tips. Fallback: `make_myth_short.py` |
 
 ## Why it is built this way
 
@@ -122,7 +123,44 @@ WebSearch/WebFetch, read the actual page, and keep its URL. If a claim can't be
 confirmed there, or sources disagree, drop it. Keep numbers exactly as the
 source states them, and keep hedges ("تقریباً", "تک").
 
-**Format (since 2026-11-02): "Myth ya Fact?"** — the user found the old
+**Format (since 2027-01-03): "Useful baatein" — NO quizzes/riddles.** On
+2027-01-02 the user said "ab se paheliyan banana band" and asked for: every day,
+really useful things for living a good, healthy life, spoken in clean, proper
+Pakistani Urdu with proper pauses and proper full sentences, as a clean
+text-animated video. So:
+
+- No "سچ یا غلط؟", no MYTH/FACT stamps, no 3-2-1 timer, no "کتنے صحیح نکلے" CTA.
+- Topic = one practical everyday-life theme (healthy habits, food, sleep, stress,
+  hygiene, safety, family health, daily routine) with **3 useful tips**, each
+  sourced exactly like before (WHO/NHS/CDC/NIH…; awareness only).
+- `hook` — one calm sentence naming the value, e.g. "پریشانی اور ٹینشن کم کرنے کی، تین آسان باتیں۔"
+- `tips` — exactly 3: `title` = the tip as a short complete sentence ending in "۔"
+  (e.g. "اپنوں سے بات کریں۔"), `text` = one or two short, complete, natural
+  sentences explaining why/how from the source. Use commas "،" where a speaker
+  would pause — the voice pauses there. `icons`, optional `detail_icons`, `mark`.
+- `cta` — "ایسی ہی مفید باتوں کے لیے، برائٹ لائف کو فالو کریں۔"
+- Optional `badge` (pill on the hook screen), default "روزانہ کی مفید باتیں".
+- The renderer adds pauses after every line, softer music, a calmer voice rate
+  (−6% for edge-tts, set in segments.json by `eleven_prep.py`) and shows each
+  line on a clean card where words fade in as they are spoken.
+
+```json
+{
+ "lang": "ur", "style": "tips", "palette": 1, "handle": "@Bright-Life-m4",
+ "hook": {"text": "...، تین آسان باتیں۔", "icons": ["brain", "happy"]},
+ "tips": [
+  {"title": "روز تھوڑا سا چلیں پھریں۔", "icons": ["walking", "sun"],
+   "text": "... کے مطابق، ... ۔", "detail_icons": ["runner", "brain"], "mark": "good"}
+ ],
+ "cta": {"text": "ایسی ہی مفید باتوں کے لیے، برائٹ لائف کو فالو کریں۔", "icons": ["greenheart", "happy"]},
+ "disclaimer": "یہ معلومات صرف آگاہی کے لیے ہیں۔ کسی بیماری میں ڈاکٹر سے مشورہ کریں۔"
+}
+```
+
+Titles: simple English, no quiz wording, e.g. `3 Easy Ways to Reduce Stress | Urdu Health Tips 🌿 #shorts`.
+History entries use `"style": "tips"`.
+
+**Old format (2026-11-02 → 2027-01-02, retired): "Myth ya Fact?"** — kept only for reference: — the user found the old
 tip-list Shorts slow and boring, and approved this faster style. Each video is a
 quiz: a hook, then 3 popular beliefs about one theme, each answered with a
 MYTH (غلط) or FACT (سچ) stamp, then a comment CTA. Mix verdicts (e.g. 2 myths +

@@ -11,7 +11,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_myth_short import build_segments  # noqa: E402
+from make_myth_short import build_segments, is_tips  # noqa: E402
 
 
 def main(script, job):
@@ -23,7 +23,10 @@ def main(script, job):
             os.remove(os.path.join(job, f))
     segs = [{"kind": s["kind"], "text": s["text"]} for s in build_segments(spec)]
     with open(os.path.join(job, "segments.json"), "w", encoding="utf-8") as fh:
-        json.dump({"segments": segs}, fh, ensure_ascii=False, indent=1)
+        out = {"segments": segs}
+        if is_tips(spec):
+            out["rate"] = "-6%"   # calm, clear delivery with proper breaks (user request 2027-01-02)
+        json.dump(out, fh, ensure_ascii=False, indent=1)
     n = sum(len(s["text"]) for s in segs)
     print(f"{len(segs)} segments, {n} characters -> {job}/segments.json")
 

@@ -357,8 +357,22 @@ def stamp_img(verdict):
 
 
 # ---------------------------------------------------------------- build
+def is_tips(spec):
+    return spec.get("style") == "tips" or "tips" in spec
+
+
 def build_segments(spec):
     segs = [dict(kind="hook", text=spec["hook"]["text"], icons=spec["hook"].get("icons", []))]
+    if is_tips(spec):
+        # "Useful baatein" style (since 2027-01-02): no quiz, no timer, no stamp.
+        # Each tip = a short headline line, then one or two calm explanation sentences.
+        n = len(spec["tips"])
+        for i, tp in enumerate(spec["tips"]):
+            segs.append(dict(kind="tip", text=tp["title"], icons=tp.get("icons", []), item=i, n=n))
+            segs.append(dict(kind="detail", text=tp["text"], icons=tp.get("detail_icons", tp.get("icons", [])),
+                             mark=tp.get("mark"), item=i, n=n))
+        segs.append(dict(kind="cta", text=spec["cta"]["text"], icons=spec["cta"].get("icons", [])))
+        return segs
     n = len(spec["items"])
     for i, it in enumerate(spec["items"]):
         segs.append(dict(kind="claim", text=it["claim"], icons=it.get("claim_icons", []), item=i, n=n))
@@ -372,6 +386,9 @@ def render(spec, out_path):
     pal = PALETTES[int(spec.get("palette", 0)) % len(PALETTES)]
     seed = sum(map(ord, spec["hook"]["text"])) & 0xFFFF
     segs = build_segments(spec)
+    tips = is_tips(spec)
+    # calm, clear pauses between lines for the tips style (user: "proper breaks")
+    PAUSE = {"hook": 0.45, "tip": 0.35, "detail": 0.75} if tips else {}
 
     t = 0.0
     vdir = os.environ.get("VOICE_DIR")   # ElevenLabs narration made by eleven_tts.py
@@ -386,7 +403,7 @@ def render(spec, out_path):
         lead = LEAD + (0.55 if sg["kind"] == "explain" else 0.0)   # room for the stamp slam
         sg["lead"] = lead
         sg["s0"], sg["s1"] = lead + s0, lead + s1
-        sg["dur"] = lead + len(clip) / SR_V + TAIL
+        sg["dur"] = lead + len(clip) / SR_V + TAIL + PAUSE.get(sg["kind"], 0.0)
         if sg["kind"] == "claim":
             sg["dur"] += SUSPENSE
         if sg["kind"] == "cta":
@@ -423,6 +440,12 @@ def render(spec, out_path):
 
     wh, bz, dg, tk, bm = sfx_whoosh(), sfx_buzz(), sfx_ding(), sfx_tick(), sfx_boom()
     for sg in segs:
+        if tips:
+            if sg["kind"] in ("tip", "cta"):
+                add(wh, max(0, sg["start"] - 0.12), 0.45)
+            if sg["kind"] == "tip":
+                add(dg, sg["start"] + 0.05, 0.3)
+            continue
         if sg["kind"] in ("claim", "cta", "hook"):
             add(wh, max(0, sg["start"] - 0.12), 0.8)
         if sg["kind"] == "hook":
@@ -461,7 +484,10 @@ def render(spec, out_path):
     vc = vc / (np.abs(vc).max() + 1e-9)
     sfx = sfx / (np.abs(sfx).max() + 1e-9)
     premix = os.path.join(tmp, "premix.wav")
-    write_wav(premix, vc * 0.95 + music * 0.22 * duck + sfx * 0.26)
+    mus_g = 0.13 if tips else 0.22      # softer music under the calm tips voice
+    if tips:
+        duck = 1 - 0.8 * np.clip(m, 0, 1)
+    write_wav(premix, vc * 0.95 + music * mus_g * duck + sfx * (0.2 if tips else 0.26))
     wav = os.path.join(tmp, "mix.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", premix, "-af",
                     "loudnorm=I=-14:TP=-1.5:LRA=8", "-ar", str(SR), "-ac", "1", wav], check=True)
@@ -474,7 +500,8 @@ def render(spec, out_path):
         shutil.copy(wav, os.path.join(tl_dir, "mix.wav"))
         keep = ("kind", "text", "icons", "item", "n", "verdict", "mark", "lead", "s0", "s1", "dur", "start", "wt")
         timeline = dict(
-            total=total, fps=FPS, suspense=SUSPENSE, palette=int(spec.get("palette", 0)) % len(PALETTES),
+            total=total, fps=FPS, suspense=SUSPENSE, style="tips" if tips else "myth",
+            badge=spec.get("badge", "روزانہ کی مفید باتیں"), palette=int(spec.get("palette", 0)) % len(PALETTES),
             handle=spec.get("handle", ""), disclaimer=spec.get("disclaimer", ""), seed=seed,
             segments=[{k: (float(v) if isinstance(v, (np.floating,)) else
                            [float(x) for x in v] if k == "wt" else v)
@@ -523,7 +550,10 @@ def render(spec, out_path):
             ent = ease_out_back((tl - 0.1) / 0.35, 2.5)
             if ent > 0:
                 b = Image.new("RGBA", (W, 200), (0, 0, 0, 0))
-                pill(b, "MYTH  or  FACT ?", W / 2, 100, f_hookbadge, pal["pill"])
+                if tips:
+                    pill(b, spec.get("badge", "روزانہ کی مفید باتیں"), W / 2, 100, f_label, pal["pill"], rtl=True)
+                else:
+                    pill(b, "MYTH  or  FACT ?", W / 2, 100, f_hookbadge, pal["pill"])
                 b = b.resize((max(1, int(W * ent)), max(1, int(200 * ent))))
                 im.alpha_composite(b, (int(W / 2 - b.width / 2), int(330 - b.height / 2)))
         elif kind == "claim":
@@ -571,6 +601,9 @@ def render(spec, out_path):
             if 0.14 < tl < 0.5:
                 amp = 22 * (1 - (tl - 0.14) / 0.36)
                 shake = (int(amp * math.sin(tl * 90)), int(amp * math.cos(tl * 77)))
+        elif kind in ("tip", "detail"):
+            pill(im, f"{sg['item'] + 1}/{sg['n']}", W / 2, 200, f_count, pal["pill"])
+            draw_icons(im, sg, tl, 760 if kind == "tip" else 820, 360 if kind == "tip" else 320)
         elif kind == "cta":
             draw_icons(im, sg, tl, 760, 340)
         # captions

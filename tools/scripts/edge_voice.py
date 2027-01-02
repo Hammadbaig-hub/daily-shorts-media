@@ -20,8 +20,8 @@ VOICE = os.environ.get("EDGE_VOICE") or "ur-PK-AsadNeural"
 RATE = os.environ.get("EDGE_RATE") or "+0%"
 
 
-async def synth(text, mp3):
-    comm = edge_tts.Communicate(text, VOICE, rate=RATE, boundary="WordBoundary")
+async def synth(text, mp3, rate=RATE):
+    comm = edge_tts.Communicate(text, VOICE, rate=rate, boundary="WordBoundary")
     bounds = []
     with open(mp3, "wb") as fh:
         async for ch in comm.stream():
@@ -56,11 +56,14 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     job = sys.argv[1]
-    segs = json.load(open(os.path.join(job, "segments.json"), encoding="utf-8"))["segments"]
+    spec = json.load(open(os.path.join(job, "segments.json"), encoding="utf-8"))
+    segs = spec["segments"]
+    # EDGE_RATE repo variable wins; else the job's own rate (tips style = a little slower, clearer)
+    rate = os.environ.get("EDGE_RATE") or spec.get("rate") or "+0%"
     for k, s in enumerate(segs):
         text = s["text"]
         mp3 = os.path.join(job, f"seg{k}.mp3")
-        bounds = asyncio.run(synth(text, mp3))
+        bounds = asyncio.run(synth(text, mp3, rate))
         st = char_starts(text, bounds)
         meta = {"text": text, "voice": VOICE, "model": "edge-tts"}
         if st:
@@ -68,7 +71,7 @@ def main():
         with open(os.path.join(job, f"seg{k}.json"), "w", encoding="utf-8") as fh:
             json.dump(meta, fh, ensure_ascii=False)
         print(f"seg{k}: {len(text)} chars, {len(bounds)} words ok", flush=True)
-    open(os.path.join(job, "engine.txt"), "w").write(f"edge-tts {VOICE}\n")
+    open(os.path.join(job, "engine.txt"), "w").write(f"edge-tts {VOICE} rate {rate}\n")
 
 
 if __name__ == "__main__":

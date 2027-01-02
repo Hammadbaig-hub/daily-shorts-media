@@ -211,6 +211,65 @@ const Kinetic: React.FC<{ seg: Segment; tl: number; cy: number; accent: string }
   );
 };
 
+// Clean text (tips style, user request 2027-01-02): whole line on a soft card,
+// each word fades/slides in as it is spoken, current word in the accent colour.
+const CleanText: React.FC<{ seg: Segment; tl: number; top: number; accent: string; big?: boolean }> = ({
+  seg, tl, top, accent, big,
+}) => {
+  const words = useMemo(() => seg.text.split(/\s+/), [seg.text]);
+  const len = seg.text.length;
+  const size = big ? (len < 30 ? 92 : len < 50 ? 80 : 70) : len < 60 ? 70 : len < 95 ? 62 : 56;
+  let active = -1;
+  seg.wt.forEach((w, i) => {
+    if (tl >= w - 0.03) active = i;
+  });
+  const cardIn = interpolate(tl, [0, 0.3], [0, 1], { ...clamp, easing: outCubic });
+  return (
+    <div style={{ position: "absolute", left: 60, right: 60, top, display: "flex", justifyContent: "center" }}>
+      <div
+        dir="rtl"
+        style={{
+          opacity: cardIn,
+          translate: `0 ${(1 - cardIn) * 30}px`,
+          background: "rgba(10,8,25,0.42)",
+          border: "2px solid rgba(255,255,255,0.14)",
+          borderRadius: 44,
+          padding: "18px 44px 34px",
+          boxShadow: "0 20px 50px rgba(0,0,0,0.35)",
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: "0 22px",
+          fontFamily: UR,
+          fontWeight: 700,
+          fontSize: size,
+          lineHeight: 2.05,
+          textAlign: "center",
+        }}
+      >
+        {words.map((w, i) => {
+          const a = interpolate(tl - (seg.wt[i] ?? 0), [-0.05, 0.18], [0, 1], { ...clamp, easing: outCubic });
+          const on = i === active;
+          return (
+            <span
+              key={i}
+              style={{
+                display: "inline-block",
+                color: on ? accent : "white",
+                opacity: 0.18 + 0.82 * a,
+                translate: `0 ${(1 - a) * 14}px`,
+                textShadow: "0 4px 14px rgba(0,0,0,0.45)",
+              }}
+            >
+              {w}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 const Stamp: React.FC<{ verdict: "myth" | "fact"; tl: number }> = ({ verdict, tl }) => {
   const col = verdict === "myth" ? MYTH : FACT;
   const s = interpolate(tl, [0, 0.16], [2.6, 1], { ...clamp, easing: outCubic });
@@ -310,7 +369,7 @@ export const MythShort: React.FC<{ timeline: Timeline; audio: string }> = ({ tim
   );
 
   // camera: zoom punch at each segment start + shake on stamp
-  const zoom = 1 + interpolate(tl, [0, 0.35], [0.07, 0], { ...clamp, easing: outCubic });
+  const zoom = 1 + interpolate(tl, [0, 0.35], [timeline.style === "tips" ? 0.03 : 0.07, 0], { ...clamp, easing: outCubic });
   let sx = 0;
   let sy = 0;
   if (kind === "explain" && tl > 0.14 && tl < 0.5) {
@@ -336,7 +395,11 @@ export const MythShort: React.FC<{ timeline: Timeline; audio: string }> = ({ tim
         {kind === "hook" && (
           <>
             <Icons names={seg.icons} tl={tl} cy={760} base={380} />
-            <Pill text="MYTH  or  FACT ?" y={330} bg={pal.pill} size={66} scale={hookBadge} />
+            {timeline.style === "tips" ? (
+              <Pill text={timeline.badge || "روزانہ کی مفید باتیں"} y={330} bg={pal.pill} font={UR} size={60} scale={hookBadge} rtl />
+            ) : (
+              <Pill text="MYTH  or  FACT ?" y={330} bg={pal.pill} size={66} scale={hookBadge} />
+            )}
           </>
         )}
         {(kind === "claim" || kind === "explain") && (
@@ -373,9 +436,34 @@ export const MythShort: React.FC<{ timeline: Timeline; audio: string }> = ({ tim
             <Stamp verdict={seg.verdict ?? "myth"} tl={tl} />
           </>
         )}
+        {(kind === "tip" || kind === "detail") && (
+          <>
+            <Pill text={`${(seg.item ?? 0) + 1}/${seg.n}`} y={200} bg={pal.pill} size={52} />
+            {kind === "tip" && (
+              <Pill text={["پہلی بات", "دوسری بات", "تیسری بات", "چوتھی بات"][seg.item ?? 0] ?? "اگلی بات"}
+                y={385} bg="white" fg="#1e1428" font={UR} size={60} scale={qPop} rtl />
+            )}
+            <Icons names={seg.icons} tl={tl} cy={kind === "tip" ? 760 : 700} base={kind === "tip" ? 340 : 280} />
+            {kind === "detail" && seg.mark && MARKS[seg.mark] && tl > 0.5 && (
+              <Img
+                src={icon(MARKS[seg.mark])}
+                style={{
+                  position: "absolute", width: 140, height: 140, left: W / 2 + 250 - 70, top: 860 - 70,
+                  scale: String(interpolate(tl - 0.5, [0, 0.35], [0, 1], { ...clamp, easing: outBack })),
+                  filter: "drop-shadow(0 12px 16px rgba(0,0,0,0.4))",
+                }}
+              />
+            )}
+          </>
+        )}
         {kind === "cta" && <Icons names={seg.icons} tl={tl} cy={760} base={340} />}
 
-        <Kinetic seg={seg} tl={tl} cy={kind === "explain" ? 1340 : 1300} accent={pal.accent} />
+        {timeline.style === "tips" ? (
+          <CleanText seg={seg} tl={tl} top={kind === "detail" ? 1060 : 1110} accent={pal.accent}
+            big={kind === "tip" || kind === "hook"} />
+        ) : (
+          <Kinetic seg={seg} tl={tl} cy={kind === "explain" ? 1340 : 1300} accent={pal.accent} />
+        )}
 
         {kind === "cta" && timeline.disclaimer && (
           <div

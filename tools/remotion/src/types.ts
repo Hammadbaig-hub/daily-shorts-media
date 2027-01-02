@@ -1,5 +1,5 @@
 export type Segment = {
-  kind: "hook" | "claim" | "explain" | "cta";
+  kind: "hook" | "claim" | "explain" | "tip" | "detail" | "cta";
   text: string;
   icons: string[];
   item?: number;
@@ -18,6 +18,8 @@ export type Timeline = {
   total: number;
   fps: number;
   suspense: number;
+  style?: "myth" | "tips";
+  badge?: string;
   palette: number;
   handle: string;
   disclaimer: string;
